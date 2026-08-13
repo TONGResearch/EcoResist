@@ -120,14 +120,7 @@ export class CityMapScene extends Phaser.Scene {
         pointer.event.stopPropagation();
         window.dispatchEvent(new CustomEvent('ecoresist:district-selected', { detail: { districtId: district.id } }));
       });
-      this.tweens.add({
-        targets: ring,
-        scale: 1.6,
-        alpha: { from: 0.75, to: 0.08 },
-        duration: 1500 + Math.round(district.mapY * 620),
-        repeat: -1,
-        ease: 'Sine.Out',
-      });
+      ring.setData('pulsePhase', district.mapY * Math.PI * 2);
       this.markers.push({ districtId: district.id, container, ring, halo, core, label, value });
       world.add(container);
     });
@@ -184,6 +177,18 @@ export class CityMapScene extends Phaser.Scene {
       mote.x = center.x + Math.cos(phase) * radius;
       mote.y = center.y + Math.sin(phase) * radius * 0.52;
       mote.alpha = 0.32 + (Math.sin(phase * 2) + 1) * 0.2;
+    });
+
+    // Keep marker pulses bounded. An infinitely repeated scale tween can use
+    // its previous end value as the next start value in Phaser 4, causing the
+    // rings to grow exponentially until they cover the whole map.
+    this.markers.forEach((marker) => {
+      const phase = time * 0.0022 + marker.ring.getData('pulsePhase');
+      const progress = (Math.sin(phase) + 1) / 2;
+      marker.ring.setScale(1 + progress * 0.55);
+      marker.ring.setAlpha(0.72 - progress * 0.58);
+      const haloProgress = (Math.sin(phase * 0.72 + 0.8) + 1) / 2;
+      marker.halo.setScale(1 + haloProgress * 0.12);
     });
   }
 
