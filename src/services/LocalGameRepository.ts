@@ -4,7 +4,7 @@ import type { GameRepository } from './contracts';
 const STORAGE_KEY = 'ecoresist-taiyuan-save-v1';
 
 export class LocalGameRepository implements GameRepository {
-  load(): GameState | null {
+  async load(): Promise<GameState | null> {
     try {
       const serialized = localStorage.getItem(STORAGE_KEY);
       if (!serialized) return null;
@@ -15,7 +15,7 @@ export class LocalGameRepository implements GameRepository {
     }
   }
 
-  save(state: GameState): void {
+  async save(state: GameState): Promise<void> {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -23,7 +23,7 @@ export class LocalGameRepository implements GameRepository {
     }
   }
 
-  clear(): void {
+  async clear(): Promise<void> {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {

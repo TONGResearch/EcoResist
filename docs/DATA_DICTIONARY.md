@@ -23,6 +23,14 @@
 - 预算包含行动成本、危机损失、长期节省和每回合基础市政收入。
 - 应急授信只用于避免“无任何选项可选”的交互死局；结算后预算低于红线仍会触发财政失稳。
 
-精确公式以 `src/domain/engine/GameEngine.ts` 为准；事件与行动参数以 `src/domain/entities/CrisisEvents.ts` 为准。
+精确公式与版本参数以 `src/domain/engine/GameRules.ts` 为准；事件与行动参数以 `src/domain/entities/CrisisEvents.ts` 为准。当前规则版本为 `2026.1`。
+
+## 存储记录
+
+| 记录 | 关键字段 | 说明 |
+|---|---|---|
+| 会话 | `sessionId`, `state`, `ruleVersion`, `updatedAt` | 当前完整游戏状态与计算规则版本 |
+| 回合 | `id`, `sessionId`, `round`, `ruleVersion`, `item` | 供需、风险、指标前后值和行动摘要 |
+| 元数据 | `key`, `value` | 当前活动会话指针 |
 
 所有数值均为教育模拟参数，用于体现公开资料中合理的方向性关系，不可用于现实工程、财政或应急决策。

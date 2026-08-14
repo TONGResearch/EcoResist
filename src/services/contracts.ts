@@ -1,9 +1,9 @@
 import type { GameState, LocalizedText } from '../domain/models/types';
 
 export interface GameRepository {
-  load(): GameState | null;
-  save(state: GameState): void;
-  clear(): void;
+  load(): Promise<GameState | null>;
+  save(state: GameState): Promise<void>;
+  clear(): Promise<void>;
 }
 
 export interface AnonymousEvent {

@@ -9,7 +9,8 @@ import type {
   Outcome,
   RoundResolution,
 } from '../models/types';
-import { clamp, hashString, nextRandom, roundTo } from '../../utils/math';
+import { hashString, nextRandom, roundTo } from '../../utils/math';
+import { calculateRound, DEFAULT_GAME_RULES } from './GameRules';
 
 const INITIAL_METRICS: MetricSnapshot = {
   stability: 76,
@@ -85,34 +86,6 @@ function localized(zh: string, en: string): LocalizedText {
   return { zh, en };
 }
 
-function clampInfrastructure(infrastructure: InfrastructureState): InfrastructureState {
-  return {
-    solarCapacity: clamp(infrastructure.solarCapacity, 0, 100),
-    windCapacity: clamp(infrastructure.windCapacity, 0, 100),
-    storageCapacity: clamp(infrastructure.storageCapacity, 0, 80),
-    storageCharge: clamp(infrastructure.storageCharge, 0, infrastructure.storageCapacity),
-    gridRedundancy: clamp(infrastructure.gridRedundancy, 0, 1),
-    drainage: clamp(infrastructure.drainage, 0, 1),
-    efficiency: clamp(infrastructure.efficiency, 0, 0.65),
-    preparedness: clamp(infrastructure.preparedness, 0, 1),
-    fieldVerification: clamp(infrastructure.fieldVerification, 0, 1),
-    localKnowledge: clamp(infrastructure.localKnowledge, 0, 1),
-    cleanHeat: clamp(infrastructure.cleanHeat, 0, 1),
-    renewableShare: clamp(infrastructure.renewableShare, 0, 0.9),
-  };
-}
-
-function applyUpgrades(
-  infrastructure: InfrastructureState,
-  upgrades: Partial<InfrastructureState>,
-): InfrastructureState {
-  const next = { ...infrastructure };
-  (Object.keys(upgrades) as Array<keyof InfrastructureState>).forEach((key) => {
-    next[key] += upgrades[key] ?? 0;
-  });
-  return clampInfrastructure(next);
-}
-
 export class GameEngine {
   createInitialState(sessionId: string, language: GameState['language'], consent: boolean): GameState {
     return {
@@ -178,138 +151,8 @@ export class GameEngine {
     }
 
     const before = cloneMetrics(state.metrics);
-    const infrastructureWithSignals = clampInfrastructure({
-      ...state.infrastructure,
-      preparedness: state.infrastructure.preparedness + action.effect.preparedness,
-      fieldVerification: state.infrastructure.fieldVerification + action.effect.fieldVerification,
-      localKnowledge: state.infrastructure.localKnowledge + action.effect.localKnowledge,
-    });
-    let nextInfrastructure = applyUpgrades(infrastructureWithSignals, action.effect.upgrades);
-
-    const durationHours = 4;
-    const timeEscalation = clamp(delaySeconds / 60, 0, 2);
-    const demandEfficiency = 1 - nextInfrastructure.efficiency * 0.24;
-    const heatAdjustment = event.id === 'cold-snap' ? 1 - nextInfrastructure.cleanHeat * 0.08 : 1;
-    const demand = Math.max(
-      55,
-      106 * event.profile.demandMultiplier * (1 + timeEscalation * 0.08) * demandEfficiency * heatAdjustment - action.effect.demandReduction,
-    );
-    const renewable =
-      (nextInfrastructure.solarCapacity * 0.22 + nextInfrastructure.windCapacity * 0.34) *
-      durationHours *
-      event.profile.renewableMultiplier;
-    const dispatchable = 58 * (0.94 + nextInfrastructure.gridRedundancy * 0.06);
-    const usableStorage = Math.min(action.effect.storageUse, nextInfrastructure.storageCharge);
-    const effectiveActionSupply = Math.max(0, action.effect.supply - action.effect.storageUse) + usableStorage;
-    const available = renewable + dispatchable + effectiveActionSupply;
-    const unserved = Math.max(0, demand - available);
-    const operationalStability = clamp(100 * (1 - unserved / demand), 0, 100);
-
-    const preparedness = clamp(
-      0.3 * nextInfrastructure.preparedness +
-        0.35 * nextInfrastructure.fieldVerification +
-        0.35 * nextInfrastructure.localKnowledge,
-      0,
-      1,
-    );
-    const actionFit = clamp(
-      action.effect.actionFit *
-        (0.55 +
-          0.25 * nextInfrastructure.fieldVerification +
-          0.2 * nextInfrastructure.localKnowledge),
-      0,
-      1,
-    );
-    const vulnerability = clamp(
-      0.66 - before.resilience * 0.0032 + (100 - before.stability) * 0.0018,
-      0.22,
-      0.82,
-    );
-    const infrastructureMitigation =
-      event.id === 'flood'
-        ? nextInfrastructure.drainage * 0.2
-        : nextInfrastructure.gridRedundancy * 0.08;
-    const impactRisk = clamp(
-      event.profile.hazard * event.profile.exposure * vulnerability * (1 - preparedness) +
-        timeEscalation * 0.14 -
-        infrastructureMitigation,
-      0,
-      1,
-    );
-    const avoidedLoss = event.profile.baseLoss * preparedness * actionFit;
-    const realizedLoss = Math.max(
-      0,
-      event.profile.baseLoss - avoidedLoss + unserved * 0.12 + impactRisk * 10 +
-        event.profile.baseLoss * timeEscalation * 0.28,
-    );
-
-    const persistentSavings = nextInfrastructure.efficiency * 2.4;
-    // Educational scenario parameter: recurring municipal revenue prevents
-    // a well-managed eight-round game from becoming a no-action dead end.
-    const municipalRevenue = 9;
-    const dispatchUsed = Math.max(9, Math.min(dispatchable, demand - renewable - effectiveActionSupply));
-    const roundEmissions = Math.max(
-      2,
-      dispatchUsed * 0.46 +
-        action.effect.fossilEnergy * 0.72 +
-        action.effect.importEnergy * 0.3 +
-        event.profile.carbonPressure +
-        action.effect.emissions -
-        renewable * nextInfrastructure.renewableShare * 0.035,
-    );
-
-    const after: MetricSnapshot = {
-      stability: clamp(
-        before.stability * 0.42 +
-          operationalStability * 0.58 +
-          action.effect.stability +
-          nextInfrastructure.gridRedundancy * 2 -
-          realizedLoss * 0.15,
-        0,
-        100,
-      ),
-      budget:
-        before.budget -
-        action.effect.cost -
-        realizedLoss +
-        municipalRevenue +
-        action.effect.longTermSavings +
-        persistentSavings,
-      emissions: before.emissions + roundEmissions,
-      resilience: clamp(
-        before.resilience +
-          action.effect.resilience +
-          preparedness * 3 -
-          impactRisk * 13 -
-          realizedLoss * 0.08 +
-          nextInfrastructure.gridRedundancy,
-        0,
-        100,
-      ),
-      satisfaction: clamp(
-        before.satisfaction +
-          action.effect.satisfaction -
-          (unserved / demand) * 24 -
-          impactRisk * 5 -
-          Math.max(0, -before.budget) * 0.02,
-        0,
-        100,
-      ),
-    };
-
-    nextInfrastructure = clampInfrastructure({
-      ...nextInfrastructure,
-      storageCharge:
-        nextInfrastructure.storageCharge - usableStorage + Math.max(0, available - demand) * 0.22 + 1.5,
-    });
-
-    const roundedAfter: MetricSnapshot = {
-      stability: roundTo(after.stability),
-      budget: roundTo(after.budget),
-      emissions: roundTo(after.emissions),
-      resilience: roundTo(after.resilience),
-      satisfaction: roundTo(after.satisfaction),
-    };
+    const calculation = calculateRound(state, event, action, delaySeconds);
+    const roundedAfter = calculation.metrics;
     const deltas: MetricSnapshot = {
       stability: roundTo(roundedAfter.stability - before.stability),
       budget: roundTo(roundedAfter.budget - before.budget),
@@ -317,7 +160,11 @@ export class GameEngine {
       resilience: roundTo(roundedAfter.resilience - before.resilience),
       satisfaction: roundTo(roundedAfter.satisfaction - before.satisfaction),
     };
-    const summary = this.createSummary(unserved, impactRisk, action);
+    const summary = this.createSummary(
+      calculation.supply.unserved,
+      calculation.risk.impactRisk,
+      action,
+    );
     const historyItem = {
       round: state.round,
       eventId: event.id,
@@ -326,37 +173,28 @@ export class GameEngine {
       before,
       after: roundedAfter,
       supply: {
-        demand: roundTo(demand),
-        renewable: roundTo(renewable),
-        dispatchable: roundTo(dispatchable),
-        imports: roundTo(action.effect.importEnergy),
-        storage: roundTo(usableStorage),
-        actionSupply: roundTo(effectiveActionSupply),
-        available: roundTo(available),
-        unserved: roundTo(unserved),
-        operationalStability: roundTo(operationalStability),
+        ...calculation.supply,
       },
       risk: {
-        preparedness: roundTo(preparedness, 2),
-        actionFit: roundTo(actionFit, 2),
-        impactRisk: roundTo(impactRisk, 2),
-        avoidedLoss: roundTo(avoidedLoss),
-        realizedLoss: roundTo(realizedLoss),
+        ...calculation.risk,
       },
       summary,
     };
 
-    const failures = state.failures + (roundedAfter.stability < 42 ? 1 : 0);
+    const failures = state.failures + (roundedAfter.stability < DEFAULT_GAME_RULES.failureStability ? 1 : 0);
     const nextState: GameState = {
       ...state,
       metrics: roundedAfter,
-      infrastructure: nextInfrastructure,
+      infrastructure: calculation.infrastructure,
       history: [...state.history, historyItem],
       failures,
       currentEventId: undefined,
       currentEventStartedAt: undefined,
     };
-    const isTerminal = roundedAfter.stability < 24 || roundedAfter.budget < -30 || failures >= 2;
+    const isTerminal =
+      roundedAfter.stability < DEFAULT_GAME_RULES.terminalStability ||
+      roundedAfter.budget < DEFAULT_GAME_RULES.terminalBudget ||
+      failures >= DEFAULT_GAME_RULES.maxFailures;
     const terminalReason = isTerminal
       ? localized(
           '城市连续触及供能或财政红线，关键服务已无法维持。',
@@ -368,7 +206,13 @@ export class GameEngine {
       state: nextState,
       historyItem,
       deltas,
-      advisor: this.createAdvisorFeedback(event, action, unserved, impactRisk, nextState),
+      advisor: this.createAdvisorFeedback(
+        event,
+        action,
+        calculation.supply.unserved,
+        calculation.risk.impactRisk,
+        nextState,
+      ),
       isTerminal,
       terminalReason,
     };
