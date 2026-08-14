@@ -20,7 +20,7 @@ import type {
 import { CityGame } from '../game/CityGame';
 import type { MapViewState } from '../game/CityMapScene';
 import { InMemoryAnalytics } from '../services/InMemoryAnalytics';
-import { LocalGameRepository } from '../services/LocalGameRepository';
+import { IndexedDbGameRepository } from '../services/IndexedDbGameRepository';
 import { RuleBasedAdvisor } from '../services/RuleBasedAdvisor';
 import { createSessionId } from '../utils/id';
 import { clamp } from '../utils/math';
@@ -90,10 +90,10 @@ function signed(value: number): string {
 
 export class App {
   private readonly engine = new GameEngine();
-  private readonly repository = new LocalGameRepository();
+  private readonly repository = new IndexedDbGameRepository();
   private readonly analytics = new InMemoryAnalytics();
   private readonly advisor = new RuleBasedAdvisor();
-  private state: GameState;
+  private state!: GameState;
   private cityGame?: CityGame;
   private selectedActionId?: string;
   private settlement?: RoundResolution;
@@ -111,7 +111,12 @@ export class App {
   private mapView: MapViewState = { zoom: 1, x: 0, y: 0 };
 
   constructor(private readonly root: HTMLElement) {
-    const loaded = this.repository.load();
+    window.addEventListener('ecoresist:district-selected', this.handleDistrictSelected as EventListener);
+    window.addEventListener('ecoresist:map-view', this.handleMapView as EventListener);
+  }
+
+  async mount(): Promise<void> {
+    const loaded = await this.repository.load();
     this.state = loaded ?? this.engine.createInitialState(createSessionId(), 'zh', false);
     if (this.state.phase === 'game' && !this.state.currentEventId) {
       if (this.state.round >= this.state.maxRounds) {
@@ -119,17 +124,12 @@ export class App {
       } else {
         this.state = this.engine.prepareNextRound({ ...this.state, round: this.state.round + 1 });
       }
-      this.repository.save(this.state);
+      await this.repository.save(this.state);
     }
     if (this.state.phase === 'game' && this.state.currentEventId && !this.state.currentEventStartedAt) {
       this.state = { ...this.state, currentEventStartedAt: Date.now() };
-      this.repository.save(this.state);
+      await this.repository.save(this.state);
     }
-    window.addEventListener('ecoresist:district-selected', this.handleDistrictSelected as EventListener);
-    window.addEventListener('ecoresist:map-view', this.handleMapView as EventListener);
-  }
-
-  mount(): void {
     this.render();
   }
 
@@ -604,7 +604,7 @@ export class App {
       });
     });
     this.root.querySelectorAll<HTMLElement>('[data-action="reset-game"]').forEach((button) => {
-      button.addEventListener('click', () => this.resetGame());
+      button.addEventListener('click', () => void this.resetGame());
     });
   }
 
@@ -817,9 +817,9 @@ export class App {
     }
   }
 
-  private resetGame(): void {
+  private async resetGame(): Promise<void> {
     const language = this.state.language;
-    this.repository.clear();
+    await this.repository.clear();
     this.state = this.engine.createInitialState(createSessionId(), language, false);
     this.selectedActionId = undefined;
     this.settlement = undefined;

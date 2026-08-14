@@ -14,7 +14,7 @@ App（流程与 UI）
 │  ├─ 6 个事件子类
 │  └─ GameAction（行动类）
 └─ Services
-   ├─ GameRepository → LocalGameRepository
+   ├─ GameRepository → IndexedDbGameRepository → LocalGameRepository（降级）
    ├─ AnalyticsPort → InMemoryAnalytics
    └─ AdvisorPort → RuleBasedAdvisor
 ```
@@ -39,3 +39,19 @@ App（流程与 UI）
 - 在不修改引擎的前提下增加地区、危机子类、行动和结局评分权重。
 
 当前没有后端、账号、远程数据库和多人状态，符合本阶段范围。
+
+## 本地数据库
+
+浏览器内使用原生 IndexedDB `ecoresist-taiyuan`，数据库版本为 `1`：
+
+| Object store | 主键 | 用途 |
+|---|---|---|
+| `sessions` | `sessionId` | 保存版本化 `GameState`、规则版本和更新时间 |
+| `rounds` | `sessionId:round` | 独立保存每回合结算明细，便于复盘与后续匿名聚合 |
+| `metadata` | `key` | 指向当前活动会话 |
+
+首次读取时会迁移旧 `localStorage` 存档。IndexedDB 在隐私模式或受限浏览器中不可用时，应用降级到旧存档实现，游戏不会因持久化失败而中断。
+
+## 规则边界
+
+`GameRules.ts` 保存规则版本、可调参数和无副作用的 `calculateRound`。`GameEngine` 只负责事件选择、输入校验、历史记录和结局编排。相同状态、事件、行动与响应时间必须产生相同计算结果。

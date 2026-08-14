@@ -7,4 +7,4 @@ if (!root) {
   throw new Error('Application root not found.');
 }
 
-new App(root).mount();
+void new App(root).mount();

@@ -4,6 +4,7 @@ import type {
   InfrastructureState,
   LocalizedText,
 } from './types';
+import { DEFAULT_GAME_RULES } from '../engine/GameRules';
 
 export interface ActionRequirement {
   key: InfrastructureKey;
@@ -52,7 +53,7 @@ export class GameAction {
     // The prototype models a limited municipal emergency credit line. It keeps
     // a low-budget crisis actionable, while the engine still ends the game if
     // the resolved balance crosses the fiscal-collapse threshold.
-    const meetsBudget = budget - this.effect.cost >= -40;
+    const meetsBudget = budget - this.effect.cost >= DEFAULT_GAME_RULES.emergencyCreditLimit;
     const meetsInfrastructure = this.requirement
       ? infrastructure[this.requirement.key] >= this.requirement.minimum
       : true;

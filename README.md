@@ -9,7 +9,7 @@
 - 六个城区并行运行实时供需、风险与状态；危机倒计时后影响持续恶化
 - 决策从事故城区现场发出，并在对应区域播放修复、供能、韧性或排放动效
 - 中英双语、前测/后测、规则型本地 AI 顾问、四类结局与反事实复盘
-- 匿名本地存档；不连接后端，不创建账号，不收集个人信息
+- IndexedDB 匿名本地数据库；不连接后端，不创建账号，不收集个人信息
 - 6 个危机事件、18 个行动方案、8 回合透明结算引擎
 - 桌面端和移动端响应式界面
 
@@ -61,7 +61,7 @@ npm run preview
 ## 调整入口
 
 - 改事件与选项：`src/domain/entities/CrisisEvents.ts`
-- 改核心公式：`src/domain/engine/GameEngine.ts`
+- 改核心公式与版本参数：`src/domain/engine/GameRules.ts`
 - 改城市节点：`src/data/districts.ts`
 - 改流程与页面：`src/app/App.ts`
 - 改地图互动：`src/game/CityMapScene.ts`
