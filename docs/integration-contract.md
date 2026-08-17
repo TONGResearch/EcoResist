@@ -21,4 +21,7 @@ Requirements for the backend:
 - run migrations before accepting traffic;
 - preserve `state_version` and `rule_version` for compatibility.
 
-The game can continue using IndexedDB while the backend is unavailable. Connecting the two repositories later requires a separately reviewed frontend/backend change; this database repository alone cannot alter game behavior.
+The game can continue using browser-local storage while the backend is unavailable. This database repository alone cannot alter game behavior.
+
+The reference TypeScript implementation now lives in `UCRIX-Game/server`. It preserves the
+browser-local save as an offline fallback and uses this repository's `2026.1` schema contract.
