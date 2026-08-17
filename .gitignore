@@ -9,6 +9,10 @@
 *.key
 *.p12
 *.pfx
+*.sso
+ewallet*.p12
+keystore.jks
+truststore.jks
 credentials*.json
 secrets*.json
 .DS_Store

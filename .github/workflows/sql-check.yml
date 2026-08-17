@@ -1,11 +1,11 @@
-name: Validate PostgreSQL schema
+name: Validate database schemas
 
 on:
   push:
   pull_request:
 
 jobs:
-  schema-smoke-test:
+  postgresql-smoke-test:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -31,3 +31,13 @@ jobs:
         run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f seed/reference_rules.sql
       - name: Run schema smoke test
         run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f tests/schema_smoke.sql
+
+  oracle-static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate Oracle migration and seed compatibility
+        run: node oracle/tests/static_check.mjs
