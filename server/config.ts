@@ -32,7 +32,7 @@ export function loadConfig(): ServerConfig {
     .filter(Boolean);
 
   return {
-    port: parsePort(process.env.API_PORT),
+    port: parsePort(process.env.PORT?.trim() || process.env.API_PORT),
     databaseUrl,
     databaseSsl: sslEnabled
       ? { rejectUnauthorized: parseBoolean(process.env.DATABASE_SSL_REJECT_UNAUTHORIZED, true) }

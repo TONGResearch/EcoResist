@@ -18,3 +18,19 @@ The canonical schema, migrations, seed and SQL smoke test are maintained in the 
 
 Without `.env` and the API server, the game continues to use browser-local saves only.
 Production credentials belong only in backend environment variables or a secret manager.
+
+## Hosted API configuration
+
+Configure these values only in the backend hosting service's environment or secret manager:
+
+```text
+DATABASE_URL=<managed PostgreSQL connection string>
+DATABASE_SSL=true
+DATABASE_SSL_REJECT_UNAUTHORIZED=true
+GAME_RULE_VERSION=2026.1
+CORS_ORIGINS=https://tz90561593-a11y.github.io
+```
+
+The server accepts the host-provided `PORT` and listens on `0.0.0.0`. After applying the
+database migration and seed, the deployment health check is `GET /api/health`. A successful
+response reports `status: "ok"` and `database: "connected"` without exposing credentials.

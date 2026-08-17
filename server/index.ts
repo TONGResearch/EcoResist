@@ -108,8 +108,8 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(config.port, '127.0.0.1', () => {
-  console.log(`EcoResist API listening at http://127.0.0.1:${config.port}/api`);
+server.listen(config.port, '0.0.0.0', () => {
+  console.log(`EcoResist API listening on port ${config.port}.`);
 });
 
 async function shutdown(): Promise<void> {
