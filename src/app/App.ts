@@ -19,9 +19,10 @@ import type {
 } from '../domain/models/types';
 import { CityGame } from '../game/CityGame';
 import type { MapViewState } from '../game/CityMapScene';
-import { InMemoryAnalytics } from '../services/InMemoryAnalytics';
-import { IndexedDbGameRepository } from '../services/IndexedDbGameRepository';
+import { GameApiClient } from '../services/GameApiClient';
 import { RuleBasedAdvisor } from '../services/RuleBasedAdvisor';
+import { SyncedAnalytics } from '../services/SyncedAnalytics';
+import { SyncedGameRepository } from '../services/SyncedGameRepository';
 import { createSessionId } from '../utils/id';
 import { clamp } from '../utils/math';
 
@@ -90,8 +91,9 @@ function signed(value: number): string {
 
 export class App {
   private readonly engine = new GameEngine();
-  private readonly repository = new IndexedDbGameRepository();
-  private readonly analytics = new InMemoryAnalytics();
+  private readonly api = GameApiClient.fromEnvironment();
+  private readonly repository = new SyncedGameRepository(this.api);
+  private readonly analytics = new SyncedAnalytics(this.api);
   private readonly advisor = new RuleBasedAdvisor();
   private state!: GameState;
   private cityGame?: CityGame;
@@ -612,8 +614,8 @@ export class App {
     if (this.state.phase === 'welcome') {
       this.root.querySelector('[data-action="begin-onboarding"]')?.addEventListener('click', () => {
         this.state = { ...this.state, consent: true, phase: 'pretest' };
-        this.analytics.record({ sessionId: this.state.sessionId, name: 'session_started' });
         this.repository.save(this.state);
+        this.analytics.record({ sessionId: this.state.sessionId, name: 'session_started' });
         this.notice = '';
         this.render();
       });
