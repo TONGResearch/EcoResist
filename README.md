@@ -9,7 +9,7 @@
 - 六个城区并行运行实时供需、风险与状态；危机倒计时后影响持续恶化
 - 决策从事故城区现场发出，并在对应区域播放修复、供能、韧性或排放动效
 - 中英双语、前测/后测、规则型本地 AI 顾问、四类结局与反事实复盘
-- IndexedDB 离线存档；用户同意后可通过 HTTPS API 同步到 Oracle，不创建账号或传输身份信息
+- IndexedDB 浏览器存档；部署 Oracle API 后，用户同意即可通过 HTTPS 同步存档
 - 6 个危机事件、18 个行动方案、8 回合透明结算引擎
 - 桌面端和移动端响应式界面
 
@@ -24,6 +24,7 @@ src/domain/engine/       单回合结算、长期反馈与结局引擎
 src/data/                地区与知识题配置
 src/services/            存档、匿名事件和顾问接口/本地实现
 server/                  Oracle API、输入验证和连接池
+database/                Oracle 和 PostgreSQL 的 schema、迁移、种子数据和 SQL 测试
 src/ui/                  样式系统
 tests/                   核心规则单元测试
 public/assets/           游戏运行素材
@@ -36,7 +37,7 @@ dist/                    生产构建产物
 推荐 Node.js 24 LTS。安装依赖后运行：
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 
@@ -44,13 +45,6 @@ npm run dev
 
 未配置 Oracle 时游戏仍可完全使用 IndexedDB 运行。需要联调 Oracle 时，先按
 `docs/DATABASE_INTEGRATION.md` 配置仅后端可见的 `.env`，再运行 `npm run dev:full`。
-
-如果电脑尚未全局安装 Node.js，本项目的 `.runtime/node-v24.18.1-win-x64` 内保存了仅供本地开发的便携版运行时（该目录不会进入 Git）：
-
-```powershell
-$env:Path = "$PWD\.runtime\node-v24.18.1-win-x64;$env:Path"
-.\.runtime\node-v24.18.1-win-x64\npm.cmd run dev
-```
 
 ## 测试与构建
 
@@ -60,8 +54,11 @@ npm run build
 npm run preview
 ```
 
-生产文件位于 `dist/`。GitHub Pages 构建通过公开仓库变量 `VITE_API_BASE_URL` 获取
-HTTPS API 地址；Oracle 密码和连接字符串不会进入前端构建。
+生产文件位于 `dist/`。若仓库支持 GitHub Pages，在 Settings → Pages 中选择 GitHub Actions，
+添加 Actions 仓库变量 `PUBLISH_GAME_PAGES=true`，再运行 **Build and deploy game**。
+静态版可以仅使用浏览器存档。启用远程存档时，将 API 的 HTTPS 地址设置为公开的 Actions
+仓库变量 `VITE_API_BASE_URL`，并在后端的 `CORS_ORIGINS` 中加入网站的实际来源。
+Oracle 密码和连接字符串只配置在后端。数据库初始化见 [database/README.md](database/README.md)。
 
 ## 调整入口
 

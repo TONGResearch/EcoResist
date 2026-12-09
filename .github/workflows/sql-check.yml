@@ -26,11 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Apply migration
-        run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f migrations/V1__initial_game_schema.sql
+        run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f database/migrations/V1__initial_game_schema.sql
       - name: Load reference seed
-        run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f seed/reference_rules.sql
+        run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f database/seed/reference_rules.sql
       - name: Run schema smoke test
-        run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f tests/schema_smoke.sql
+        run: psql -h 127.0.0.1 -U ecoresist -d ecoresist -v ON_ERROR_STOP=1 -f database/tests/schema_smoke.sql
 
   oracle-static-check:
     runs-on: ubuntu-latest
@@ -40,4 +40,5 @@ jobs:
         with:
           node-version: 24
       - name: Validate Oracle migration and seed compatibility
+        working-directory: database
         run: node oracle/tests/static_check.mjs

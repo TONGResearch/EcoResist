@@ -1,14 +1,13 @@
 # UCRIX Game Database
 
-Independent database source for the EcoResist Taiyuan game. PostgreSQL remains available in
-the existing top-level directories, while the Oracle Database 19c+ implementation lives under
-`oracle/`. This repository is intentionally separate from the Vite/Phaser game repository, so
-schema work can be reviewed and released without changing frontend or backend code.
+Database source for the EcoResist Taiyuan game. The bundled Node.js server uses Oracle Database 19c+.
+Its SQL lives under `oracle/`. The PostgreSQL scripts remain available alongside the Oracle version.
+Run the commands on this page from the `database/` directory.
 
 ## Contents
 
 ```text
-UCRIX-Game-Database/
+database/
 ├── schema/                 # consolidated schema entry point
 ├── migrations/             # ordered production migrations
 ├── seed/                   # non-sensitive reference data
