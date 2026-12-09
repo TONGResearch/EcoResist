@@ -28,6 +28,7 @@ pnpm-debug.log*
 *.key
 *.p12
 *.pfx
+*.sso
 *.jks
 *.keystore
 credentials*.json

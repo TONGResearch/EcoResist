@@ -12,9 +12,15 @@ export class SyncedGameRepository implements GameRepository {
   ) {}
 
   async load(): Promise<GameState | null> {
-    const state = await this.local.load();
-    this.lastSessionId = state?.sessionId;
-    return state;
+    const localState = await this.local.load();
+    this.lastSessionId = localState?.sessionId;
+    if (!localState?.consent || !this.api.enabled) return localState;
+
+    const remoteState = await this.api.loadSession(localState.sessionId);
+    if (!remoteState) return localState;
+    await this.local.save(remoteState);
+    this.lastSessionId = remoteState.sessionId;
+    return remoteState;
   }
 
   async save(state: GameState): Promise<void> {

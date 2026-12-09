@@ -4,7 +4,7 @@ import { GameDatabase } from './database';
 import { ValidationError, validateAnonymousEvent, validateGameState, validateSessionId } from './validation';
 
 const config = loadConfig();
-const database = new GameDatabase(config.databaseUrl, config.databaseSsl, config.ruleVersion);
+const database = new GameDatabase(config.oracle, config.ruleVersion);
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function send(response: ServerResponse, status: number, body?: unknown): void {

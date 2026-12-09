@@ -2,13 +2,22 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GameEngine } from '../src/domain/engine/GameEngine';
 import { GameDatabase } from './database';
 
-const databaseUrl = process.env.DATABASE_URL;
-const suite = databaseUrl ? describe : describe.skip;
+const oracleConfig = {
+  user: process.env.ORACLE_USER,
+  password: process.env.ORACLE_PASSWORD,
+  connectString: process.env.ORACLE_CONNECT_STRING,
+};
+const suite = Object.values(oracleConfig).every(Boolean) ? describe : describe.skip;
 let database: GameDatabase;
 
-suite('PostgreSQL repository integration', () => {
+suite('Oracle repository integration', () => {
   beforeAll(() => {
-    database = new GameDatabase(databaseUrl!, false, process.env.GAME_RULE_VERSION ?? '2026.1');
+    database = new GameDatabase({
+      user: oracleConfig.user!,
+      password: oracleConfig.password!,
+      connectString: oracleConfig.connectString!,
+      poolMax: 2,
+    }, process.env.GAME_RULE_VERSION ?? '2026.1');
   });
 
   afterAll(async () => {

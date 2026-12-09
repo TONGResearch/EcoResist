@@ -9,7 +9,7 @@
 - 六个城区并行运行实时供需、风险与状态；危机倒计时后影响持续恶化
 - 决策从事故城区现场发出，并在对应区域播放修复、供能、韧性或排放动效
 - 中英双语、前测/后测、规则型本地 AI 顾问、四类结局与反事实复盘
-- IndexedDB 匿名本地数据库；不连接后端，不创建账号，不收集个人信息
+- IndexedDB 离线存档；用户同意后可通过 HTTPS API 同步到 Oracle，不创建账号或传输身份信息
 - 6 个危机事件、18 个行动方案、8 回合透明结算引擎
 - 桌面端和移动端响应式界面
 
@@ -23,6 +23,7 @@ src/domain/entities/     危机事件子类和行动对象
 src/domain/engine/       单回合结算、长期反馈与结局引擎
 src/data/                地区与知识题配置
 src/services/            存档、匿名事件和顾问接口/本地实现
+server/                  Oracle API、输入验证和连接池
 src/ui/                  样式系统
 tests/                   核心规则单元测试
 public/assets/           游戏运行素材
@@ -41,6 +42,9 @@ npm run dev
 
 打开 `http://127.0.0.1:5173/`。
 
+未配置 Oracle 时游戏仍可完全使用 IndexedDB 运行。需要联调 Oracle 时，先按
+`docs/DATABASE_INTEGRATION.md` 配置仅后端可见的 `.env`，再运行 `npm run dev:full`。
+
 如果电脑尚未全局安装 Node.js，本项目的 `.runtime/node-v24.18.1-win-x64` 内保存了仅供本地开发的便携版运行时（该目录不会进入 Git）：
 
 ```powershell
@@ -56,7 +60,8 @@ npm run build
 npm run preview
 ```
 
-生产文件位于 `dist/`。当前阶段不执行部署。
+生产文件位于 `dist/`。GitHub Pages 构建通过公开仓库变量 `VITE_API_BASE_URL` 获取
+HTTPS API 地址；Oracle 密码和连接字符串不会进入前端构建。
 
 ## 调整入口
 

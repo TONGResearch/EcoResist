@@ -1,42 +1,53 @@
-# 后续接口接入指南
+# 前后端接口接入指南
 
-当前版本不连接远程后端，但已使用浏览器原生 IndexedDB 建立本地游戏数据库。为了让另一位组员后续接入，应用层只依赖 `src/services/contracts.ts` 中的异步接口。
+浏览器以 IndexedDB 作为离线存档，并通过 `GameApiClient` 与团队后端通信。浏览器
+永远不直接连接 Oracle，也不包含数据库用户、密码、Service Name 或 Wallet。
 
 ## GameRepository
 
-负责 `GameState` 的异步读取、写入和清除。当前实现是 `IndexedDbGameRepository`，并以 `LocalGameRepository` 作为受限环境降级。未来可新增 `HttpGameRepository`，将同一版本化对象发送到团队 API；不要让 UI 直接调用数据库。
-
-建议端点框架：
+`SyncedGameRepository` 先保证本地读写成功。用户同意远程存档时，它将同一份版本化
+`GameState` 发送到 API；再次打开游戏时，如 API 可用，会使用远程状态刷新本地副本。
+API 不可用时继续使用 IndexedDB，不阻断游戏。
 
 ```text
 GET    /api/game-sessions/{anonymousSessionId}
 PUT    /api/game-sessions/{anonymousSessionId}
 DELETE /api/game-sessions/{anonymousSessionId}
+GET    /api/game-sessions/{anonymousSessionId}/rounds
 ```
 
 ## AnalyticsPort
 
-只接受最小化匿名事件：会话编号、事件名、回合、危机 ID、行动 ID。禁止传输姓名、学号、邮箱、IP 或精确位置。若未来用于研究聚合，应在服务端增加同意校验、字段白名单、最小样本量和地区级输出。
-
-建议端点框架：
+只接受最小化匿名事件：会话编号、事件名、回合、危机 ID、行动 ID。禁止主动传输
+姓名、学号、邮箱或精确位置。
 
 ```text
 POST /api/anonymous-events
 ```
 
-## AdvisorPort
-
-当前由 `RuleBasedAdvisor` 在浏览器内生成透明提示。未来的远程实现应只读取去标识化的当前状态和事件，不替玩家选择行动，并提供超时与本地规则降级。
-
-建议端点框架：
+## 健康检查
 
 ```text
-POST /api/advisor/round-brief
+GET /api/health
 ```
+
+只有在 Oracle 可连接且规则版本种子数据存在时才返回成功。响应不会包含连接字符串
+或数据库凭据。
+
+## 前端生产变量
+
+GitHub Pages 的 Actions 仓库变量：
+
+```text
+VITE_API_BASE_URL=https://公开的后端地址/api
+```
+
+这是公开 API 地址，不是秘密。所有 `ORACLE_*` 变量只能存在于后端 `.env` 或部署
+平台的 secret manager。
 
 ## 数据兼容
 
-- `GameState.version` 与 IndexedDB schema version 当前均为 `1`；接口变更时新增迁移，不覆盖旧字段语义。
-- 会话与回合记录携带规则版本 `2026.1`；调整公式时递增规则版本，以保证历史结算可解释。
-- 数据库由团队成员确定后，在 services 层增加适配器和环境变量，不需要改 Phaser 场景或规则引擎。
-- 密钥不得写进前端仓库；后续通过后端或受控部署环境注入。
+- `GameState.version` 与 IndexedDB schema version 当前均为 `1`。
+- 会话与回合记录携带规则版本 `2026.1`。
+- 接口变更时新增迁移，不覆盖旧字段语义。
+- Phaser 场景和规则引擎不依赖具体数据库产品。
